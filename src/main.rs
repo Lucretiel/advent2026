@@ -70,12 +70,12 @@ impl ParameterUsage for Part {
     const REPETITION: Repetition = Repetition::Single;
 }
 
-/// Solve an Advent of Code 2022 problem for the given day and part. Unless
+/// Solve an Advent of Code 2026 problem for the given day and part. Unless
 /// --string or --file are given, input is read from standard input. The
 /// solution is always written to standard output.
 #[derive(FromArgs, Usage)]
 #[debate(help)]
-struct Advent2025<'a> {
+struct Advent2026<'a> {
     /// The advent of code day to solve
     #[debate(short, long)]
     day: Day,
@@ -109,7 +109,7 @@ enum Input<'a> {
 }
 
 #[debate::main]
-fn main(args: Advent2025<'_>) -> anyhow::Result<()> {
+fn main(args: Advent2026<'_>) -> anyhow::Result<()> {
     let mut buf: String = String::new();
 
     let input = match args.input.unwrap_or(Input::Stdin) {
