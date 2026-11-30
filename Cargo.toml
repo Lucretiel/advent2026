@@ -1,0 +1,30 @@
+[package]
+name = "advent2026"
+version = "0.1.0"
+edition = "2024"
+
+# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[dependencies]
+anyhow = "1.0"
+brownstone = "3.0"
+debate = "0.9"
+enum-map = "2.7"
+gridly = "0.9"
+itertools = "0.13"
+joinery = "3.1"
+lazy_format = "2.0"
+memchr = "2.7"
+nom = "7.1"
+nom-supreme = "0.8.0"
+thiserror = "2.0"
+
+# gridly_grids = "0.5"
+# rayon = "1.10"
+# regex = "1.11"
+
+
+[build-dependencies]
+lazy_format = "2.0"
+nom = "7.1"
+nom-supreme = "0.8.0"
