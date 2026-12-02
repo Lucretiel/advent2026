@@ -1,5 +1,3 @@
-use std::convert::Infallible;
-
 use nom_supreme::{error::ErrorTree, final_parser::final_parser};
 
 use crate::library::ITResult;
@@ -26,10 +24,10 @@ impl TryFrom<&str> for Input {
     }
 }
 
-pub fn part1(input: Input) -> anyhow::Result<Infallible> {
+pub fn part1(input: Input) -> anyhow::Result<!> {
     anyhow::bail!("not implemented yet")
 }
 
-pub fn part2(input: Input) -> anyhow::Result<Infallible> {
+pub fn part2(input: Input) -> anyhow::Result<!> {
     anyhow::bail!("not implemented yet")
 }

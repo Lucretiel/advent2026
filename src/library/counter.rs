@@ -275,6 +275,34 @@ impl<T, Store: CounterStore<Item = T>> Counter<T, Store> {
         Some(buffer)
     }
 
+    /// Return an array of the `N` least plentiful items in the `Counter` (that
+    /// still have at least one entry). They  are guaranteed to be sorted from
+    /// least to most plentiful. Returns `None` if there are fewer than `N`
+    /// unique items in the Counter.
+    #[must_use]
+    pub fn bottom<const N: usize>(&self) -> Option<[(Store::IterItem<'_>, NonZeroUsize); N]> {
+        let mut iter = self.iter();
+        let mut buffer = try_build_iter(&mut iter)?;
+
+        if N > 1 {
+            buffer.sort_unstable_by_key(|&(_, count)| count);
+        }
+
+        iter.for_each(|(item, count)| {
+            if let Some(first @ &mut (_, buf_count)) = buffer.last_mut() {
+                if buf_count > count {
+                    *first = (item, count);
+
+                    if N > 1 {
+                        buffer.sort_unstable_by_key(|&(_, count)| count);
+                    }
+                }
+            }
+        });
+
+        Some(buffer)
+    }
+
     /// Get a reference to the underlying store backing this Counter.
     #[inline]
     #[must_use]

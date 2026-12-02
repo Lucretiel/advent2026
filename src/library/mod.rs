@@ -4,7 +4,7 @@ pub mod counter;
 pub mod direction_map;
 pub mod dynamic;
 
-use std::{convert::Infallible, iter::FusedIterator, mem, ops::ControlFlow};
+use std::{iter::FusedIterator, mem, ops::ControlFlow};
 
 use brownstone::move_builder::{ArrayBuilder, PushResult};
 use gridly::location::{Column, Component, Location, Row};
@@ -322,7 +322,7 @@ where
     }
 }
 
-pub type Definitely<T> = Result<T, Infallible>;
+pub type Definitely<T> = Result<T, !>;
 
 pub trait ErrorWithLocation<I> {
     fn map_location(self, map: impl Fn(I) -> I) -> Self;

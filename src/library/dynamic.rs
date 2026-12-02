@@ -2,7 +2,6 @@
 
 use std::{
     collections::{BTreeMap, HashMap},
-    convert::Infallible,
     error::Error,
     fmt::{self, Debug, Display, Formatter},
     hash::{BuildHasher, Hash},
@@ -117,14 +116,14 @@ impl<Goal, Solution, Error, T> Task<Goal, Solution, Error> for T
 where
     T: StatelessTask<Goal, Solution, Error>,
 {
-    type State = Infallible;
+    type State = !;
 
     #[inline(always)]
     fn solve<'sub>(
         &self,
         goal: &Goal,
         subtasker: &'sub impl Subtask<Goal, Solution>,
-        _state: &mut Option<Infallible>,
+        _state: &mut Option<!>,
     ) -> Result<Solution, TaskInterrupt<'sub, Goal, Error>> {
         StatelessTask::solve(self, goal, subtasker)
     }
