@@ -46,7 +46,7 @@ fn main() {
 
     let mods = lazy_format!(
         // HATE HATE HATE HATE
-        "#[path = \"../../../../../../src/day{day}.rs\"] mod day{day};\n"
+        ("#[path = \"{src}/day{day}.rs\"] mod day{day};\n", src=source_directory.display())
         for day in days
     );
 
