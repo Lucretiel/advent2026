@@ -3,8 +3,10 @@ use std::{
     cmp::Reverse,
     collections::{BTreeMap, HashMap, btree_map, hash_map},
     hash::Hash,
+    iter::FusedIterator,
     marker::PhantomData,
     num::NonZeroUsize,
+    ops::Try,
 };
 
 use enum_map::{EnumArray, EnumMap};
@@ -27,7 +29,7 @@ pub trait CounterStore: Sized {
     /// The iterator type used by this store. Stores will generally always
     /// iterate over references to the count, so for simplicity we reflect that
     /// here.
-    type Iter<'a>: Iterator<Item = (Self::IterItem<'a>, &'a usize)> + Clone
+    type Iter<'a>: Iterator<Item = (Self::IterItem<'a>, NonZeroUsize)> + Clone
     where
         Self::Item: 'a,
         Self: 'a;
@@ -47,8 +49,7 @@ pub trait CounterStore: Sized {
     #[must_use]
     fn len(&self) -> usize;
 
-    /// Iterate over all keys and their counts. This might include keys with
-    /// a count of 0.
+    /// Iterate over all keys and their counts.
     #[must_use]
     fn iter(&self) -> Self::Iter<'_>;
 
@@ -56,14 +57,14 @@ pub trait CounterStore: Sized {
     fn clear(&mut self);
 }
 
-impl<T: Hash + Eq> CounterStore for HashMap<T, usize> {
+impl<T: Hash + Eq> CounterStore for HashMap<T, NonZeroUsize> {
     type Item = T;
     type IterItem<'a>
         = &'a T
     where
         T: 'a;
     type Iter<'a>
-        = hash_map::Iter<'a, T, usize>
+        = NormalStoreIter<hash_map::Iter<'a, T, NonZeroUsize>>
     where
         T: 'a;
 
@@ -74,12 +75,20 @@ impl<T: Hash + Eq> CounterStore for HashMap<T, usize> {
 
     #[inline]
     fn get(&self, key: &Self::Item) -> usize {
-        self.get(key).copied().unwrap_or(0)
+        self.get(key).copied().map(|count| count.get()).unwrap_or(0)
     }
 
     #[inline]
     fn add(&mut self, key: Self::Item, count: NonZeroUsize) {
-        *self.entry(key).or_default() += count.get();
+        match self.entry(key) {
+            hash_map::Entry::Occupied(entry) => {
+                let entry = entry.into_mut();
+                *entry = entry.checked_add(count.get()).expect("integer overflow")
+            }
+            hash_map::Entry::Vacant(entry) => {
+                entry.insert(count);
+            }
+        }
     }
 
     #[inline]
@@ -89,7 +98,7 @@ impl<T: Hash + Eq> CounterStore for HashMap<T, usize> {
 
     #[inline]
     fn iter(&self) -> Self::Iter<'_> {
-        self.iter()
+        NormalStoreIter { iter: self.iter() }
     }
 
     #[inline]
@@ -98,14 +107,74 @@ impl<T: Hash + Eq> CounterStore for HashMap<T, usize> {
     }
 }
 
-impl<T: Ord> CounterStore for BTreeMap<T, usize> {
+#[derive(Clone, Default)]
+pub struct NormalStoreIter<I> {
+    iter: I,
+}
+
+impl<'a, I, T> Iterator for NormalStoreIter<I>
+where
+    I: Iterator<Item = (&'a T, &'a NonZeroUsize)>,
+    T: 'a,
+{
+    type Item = (&'a T, NonZeroUsize);
+
+    fn next(&mut self) -> Option<Self::Item> {
+        self.iter.next().map(|(item, &count)| (item, count))
+    }
+
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        self.iter.size_hint()
+    }
+
+    fn count(self) -> usize {
+        self.iter.count()
+    }
+
+    fn fold<B, F>(self, init: B, f: F) -> B
+    where
+        F: FnMut(B, Self::Item) -> B,
+    {
+        self.iter.map(|(item, &count)| (item, count)).fold(init, f)
+    }
+
+    fn try_fold<B, F, R>(&mut self, init: B, f: F) -> R
+    where
+        F: FnMut(B, Self::Item) -> R,
+        R: Try<Output = B>,
+    {
+        self.iter
+            .by_ref()
+            .map(|(item, &count)| (item, count))
+            .try_fold(init, f)
+    }
+}
+
+impl<I> ExactSizeIterator for NormalStoreIter<I>
+where
+    I: ExactSizeIterator,
+    Self: Iterator,
+{
+    fn len(&self) -> usize {
+        self.iter.len()
+    }
+}
+
+impl<I> FusedIterator for NormalStoreIter<I>
+where
+    I: FusedIterator,
+    Self: Iterator,
+{
+}
+
+impl<T: Ord> CounterStore for BTreeMap<T, NonZeroUsize> {
     type Item = T;
     type IterItem<'a>
         = &'a T
     where
         T: 'a;
     type Iter<'a>
-        = btree_map::Iter<'a, T, usize>
+        = NormalStoreIter<btree_map::Iter<'a, T, NonZeroUsize>>
     where
         T: 'a;
 
@@ -116,12 +185,20 @@ impl<T: Ord> CounterStore for BTreeMap<T, usize> {
 
     #[inline]
     fn get(&self, key: &Self::Item) -> usize {
-        self.get(key).copied().unwrap_or(0)
+        self.get(key).copied().map(|count| count.get()).unwrap_or(0)
     }
 
     #[inline]
     fn add(&mut self, key: Self::Item, count: NonZeroUsize) {
-        *self.entry(key).or_default() += count.get()
+        match self.entry(key) {
+            btree_map::Entry::Occupied(entry) => {
+                let entry = entry.into_mut();
+                *entry = entry.checked_add(count.get()).expect("integer overflow")
+            }
+            btree_map::Entry::Vacant(entry) => {
+                entry.insert(count);
+            }
+        }
     }
 
     #[inline]
@@ -131,7 +208,7 @@ impl<T: Ord> CounterStore for BTreeMap<T, usize> {
 
     #[inline]
     fn iter(&self) -> Self::Iter<'_> {
-        self.iter()
+        NormalStoreIter { iter: self.iter() }
     }
 
     #[inline]
@@ -140,6 +217,65 @@ impl<T: Ord> CounterStore for BTreeMap<T, usize> {
     }
 }
 
+pub struct EnumStoreIter<'a, T> {
+    iter: enum_map::Iter<'a, T, usize>,
+}
+
+impl<'a, T> Clone for EnumStoreIter<'a, T>
+where
+    T: EnumArray<usize>,
+{
+    fn clone(&self) -> Self {
+        Self {
+            iter: self.iter.clone(),
+        }
+    }
+
+    fn clone_from(&mut self, source: &Self) {
+        self.iter.clone_from(&source.iter)
+    }
+}
+
+fn enum_store_iter_adapt<T>((item, &count): (T, &usize)) -> Option<(T, NonZeroUsize)> {
+    NonZeroUsize::new(count).map(|count| (item, count))
+}
+
+impl<'a, T> Iterator for EnumStoreIter<'a, T>
+where
+    T: EnumArray<usize>,
+{
+    type Item = (T, NonZeroUsize);
+
+    fn next(&mut self) -> Option<Self::Item> {
+        self.iter.find_map(enum_store_iter_adapt)
+    }
+
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        let (_min, max) = self.iter.size_hint();
+        (0, max)
+    }
+
+    fn fold<B, F>(self, init: B, f: F) -> B
+    where
+        F: FnMut(B, Self::Item) -> B,
+    {
+        self.iter.filter_map(enum_store_iter_adapt).fold(init, f)
+    }
+
+    fn try_fold<B, F, R>(&mut self, init: B, f: F) -> R
+    where
+        F: FnMut(B, Self::Item) -> R,
+        R: Try<Output = B>,
+    {
+        self.iter
+            .by_ref()
+            .filter_map(enum_store_iter_adapt)
+            .try_fold(init, f)
+    }
+}
+
+impl<'a, T> FusedIterator for EnumStoreIter<'a, T> where Self: Iterator {}
+
 impl<T: EnumArray<usize> + Copy> CounterStore for EnumMap<T, usize> {
     type Item = T;
     type IterItem<'a>
@@ -147,7 +283,7 @@ impl<T: EnumArray<usize> + Copy> CounterStore for EnumMap<T, usize> {
     where
         T: 'a;
     type Iter<'a>
-        = enum_map::Iter<'a, T, usize>
+        = EnumStoreIter<'a, T>
     where
         T: 'a;
 
@@ -173,7 +309,7 @@ impl<T: EnumArray<usize> + Copy> CounterStore for EnumMap<T, usize> {
 
     #[inline]
     fn iter(&self) -> Self::Iter<'_> {
-        self.iter()
+        EnumStoreIter { iter: self.iter() }
     }
 
     #[inline]
@@ -184,7 +320,7 @@ impl<T: EnumArray<usize> + Copy> CounterStore for EnumMap<T, usize> {
 
 /// A type to count things
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Counter<T, Store: CounterStore<Item = T> = HashMap<T, usize>> {
+pub struct Counter<T, Store: CounterStore<Item = T> = HashMap<T, NonZeroUsize>> {
     counts: Store,
     phantom: PhantomData<T>,
 }
@@ -200,7 +336,7 @@ impl<T, Store: CounterStore<Item = T>> Counter<T, Store> {
         }
     }
 
-    /// Get the number of items in the collection
+    /// Get the number of unique items with nonzero counts in the counter
     #[inline]
     #[must_use]
     pub fn len(&self) -> usize {
@@ -231,9 +367,7 @@ impl<T, Store: CounterStore<Item = T>> Counter<T, Store> {
     /// their counts
     #[inline]
     pub fn iter(&self) -> impl Iterator<Item = (Store::IterItem<'_>, NonZeroUsize)> + Clone {
-        self.counts
-            .iter()
-            .filter_map(|(item, &count)| NonZeroUsize::new(count).map(|count| (item, count)))
+        self.counts.iter()
     }
 
     /// Add some items to the counter.
@@ -366,5 +500,5 @@ where
     }
 }
 
-pub type HashCounter<T> = Counter<T, HashMap<T, usize>>;
+pub type HashCounter<T> = Counter<T, HashMap<T, NonZeroUsize>>;
 pub type EnumCounter<T> = Counter<T, EnumMap<T, usize>>;
