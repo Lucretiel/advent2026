@@ -9,18 +9,10 @@ use nom_supreme::{
     ParserExt, error::ErrorTree, final_parser::final_parser, multi::collect_separated_terminated,
 };
 
-use crate::library::{ITResult, counter::EnumCounter};
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Enum)]
-#[repr(i8)]
-enum Color {
-    Red,
-    Orange,
-    Yellow,
-    Green,
-    Blue,
-    Violet,
-}
+use crate::{
+    common::{Color, parse_color},
+    library::{ITResult, counter::EnumCounter},
+};
 
 impl Color {
     #[inline]
@@ -49,20 +41,6 @@ impl Color {
             _ => unreachable!(),
         }
     }
-}
-
-fn parse_color(input: &str) -> ITResult<&str, Color> {
-    use Color::*;
-
-    alt((
-        char('r').value(Red),
-        char('o').value(Orange),
-        char('y').value(Yellow),
-        char('g').value(Green),
-        char('b').value(Blue),
-        char('v').value(Violet),
-    ))
-    .parse(input)
 }
 
 #[derive(Debug)]

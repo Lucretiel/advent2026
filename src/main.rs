@@ -3,6 +3,7 @@
 
 include!(concat!(env!("OUT_DIR"), "/generated.rs"));
 
+mod common;
 mod library;
 
 use std::{
