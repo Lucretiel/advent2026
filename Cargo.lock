@@ -7,6 +7,7 @@ name = "advent2026"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "ascii-digit",
  "brownstone",
  "debate",
  "enum-map",
@@ -40,6 +41,12 @@ name = "arrayvec"
 version = "0.7.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "47a64a0fd06e123e9e3cf3ad01432af17dcab8185e8023edcf184fe696f9675d"
+
+[[package]]
+name = "ascii-digit"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ea82410b2f2432a883c72de0414f32bafb3f84581aedfda6301bff7adb198d37"
 
 [[package]]
 name = "brownstone"

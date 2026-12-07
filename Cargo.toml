@@ -7,6 +7,7 @@ edition = "2024"
 
 [dependencies]
 anyhow = "1.0"
+ascii-digit = "1.1.0"
 brownstone = "3.0"
 debate = "0.9"
 enum-map = "2.7"
