@@ -1,8 +1,6 @@
-use enum_map::Enum;
 use nom::{
     Parser,
-    branch::alt,
-    character::complete::{char, multispace0},
+    character::complete::multispace0,
     combinator::{eof, success},
 };
 use nom_supreme::{
